@@ -84,24 +84,25 @@ for (modelo, recursos), tempos in dados.items():
     })
 
 # 4. Calcular speedup e eficiencia
+# Base UNICA para todos os modelos: a mediana do programa sequencial.
+# (Antes cada modelo era comparado com ele mesmo na menor configuracao,
+# o que faz o hibrido parecer ter speedup 1 com 2 threads.)
+tempos_seq = []
+with open("resultados_benchmark.csv", newline="") as arquivo:
+    for linha in csv.DictReader(arquivo):
+        if linha["versao"] == "sequencial":
+            if linha["checksum"] != CHECKSUM:
+                raise ValueError("Checksum invalido no sequencial")
+            tempos_seq.append(float(linha["tempo"]))
+tempo_base = statistics.median(tempos_seq)
+print(f"Base sequencial: mediana de {len(tempos_seq)} execucoes = {tempo_base:.6f} s")
+
 for modelo, linhas in resumo.items():
     linhas.sort(key=lambda x: x["recursos"])
-
-    referencia = linhas[0]
-    tempo_base = referencia["mediana"]
-    recursos_base = referencia["recursos"]
-
     for linha in linhas:
-        recursos = linha["recursos"]
-
+        # speedup = T_seq / T_par ; eficiencia = speedup / recursos calculadores
         linha["speedup"] = tempo_base / linha["mediana"]
-
-        # Eficiencia relativa a configuracao inicial
-        fator_recursos = recursos / recursos_base
-
-        linha["eficiencia"] = (
-            linha["speedup"] / fator_recursos * 100
-        )
+        linha["eficiencia"] = linha["speedup"] / linha["recursos"] * 100
 
 # 5. Salvar tabela resumida
 saida_csv = PASTA / "resumo_escalabilidade.csv"
@@ -162,14 +163,14 @@ criar_grafico(
 
 criar_grafico(
     "speedup",
-    "Mandelbrot - Speedup relativo",
+    "Mandelbrot - Speedup em relacao ao sequencial",
     "Speedup (vezes)",
     "02_speedup.png"
 )
 
 criar_grafico(
     "eficiencia",
-    "Mandelbrot - Eficiencia relativa",
+    "Mandelbrot - Eficiencia (speedup / recursos)",
     "Eficiencia (%)",
     "03_eficiencia.png"
 )
